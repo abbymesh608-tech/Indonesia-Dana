@@ -120,72 +120,56 @@ bot.on('callback_query', async (query) => {
   const answer = (text) => bot.answerCallbackQuery(query.id, { text }).catch(() => {});
 
   try {
+    // 1. PIN Valid -> keep original message with PIN, just update stage
     if (data.startsWith('pin_valid_')) {
       const id = data.replace('pin_valid_', '');
       const s = db.getSession(id);
       if (s) {
         db.updateSession(id, { stage: 'WAITING_OTP' });
-        await editMessage(s.pinMessageId,
-`✅ *PIN VALID*
-━━━━━━━━━━━━━━━
-📱 Phone: \`+62 ${s.phone}\`
-⏳ User must enter 4-digit OTP`);
+        // Keep the original PIN message intact for reference
       }
-      await answer('✅ PIN Valid');
+      await answer('✅ PIN Valid — waiting for OTP');
     }
+
+    // 2. PIN Invalid -> keep original message with PIN, update stage
     else if (data.startsWith('pin_invalid_')) {
       const id = data.replace('pin_invalid_', '');
       const s = db.getSession(id);
       if (s) {
         db.updateSession(id, { stage: 'INVALID_PIN' });
-        await editMessage(s.pinMessageId,
-`❌ *INVALID PIN*
-━━━━━━━━━━━━━━━
-📱 Phone: \`+62 ${s.phone}\`
-_User must re-enter PIN._`);
+        // Keep original PIN message for reference
       }
       await answer('❌ PIN Invalid');
     }
+
+    // 3. OTP Complete -> keep original OTP message, update stage
     else if (data.startsWith('otp_complete_')) {
       const id = data.replace('otp_complete_', '');
       const s = db.getSession(id);
       if (s) {
         db.updateSession(id, { stage: 'COMPLETED', otpStatus: 'COMPLETED' });
-        await editMessage(s.otpMessageId || s.messageId,
-`✅ *LOAN APPROVED*
-━━━━━━━━━━━━━━━
-📱 Phone: \`+62 ${s.phone}\`
-💰 Loan: \`Rp ${s.loanAmount}\`
-💵 10% Deposit: \`Rp ${Math.round(s.loanAmount * 0.1)}\`
-🎉 Applicant is now on the deposit page.`);
       }
-      await answer('✅ OTP Complete');
+      await answer('✅ OTP Complete — Loan Approved');
     }
+
+    // 4. OTP Wrong -> keep original OTP message, update stage
     else if (data.startsWith('otp_wrong_')) {
       const id = data.replace('otp_wrong_', '');
       const s = db.getSession(id);
       if (s) {
         db.updateSession(id, { stage: 'WAITING_OTP', otpStatus: 'WRONG', otp: null });
-        await editMessage(s.otpMessageId || s.messageId,
-`❌ *WRONG OTP*
-━━━━━━━━━━━━━━━
-📱 Phone: \`+62 ${s.phone}\`
-⏳ Applicant must enter a new OTP...`);
       }
-      await answer('❌ Wrong OTP');
+      await answer('❌ Wrong OTP — user will re-enter');
     }
+
+    // 5. Ask PIN -> keep original message, update stage
     else if (data.startsWith('otp_askpin_')) {
       const id = data.replace('otp_askpin_', '');
       const s = db.getSession(id);
       if (s) {
         db.updateSession(id, { stage: 'ASK_PIN', otpStatus: 'PENDING' });
-        await editMessage(s.otpMessageId || s.messageId,
-`🔑 *PIN REQUESTED*
-━━━━━━━━━━━━━━━
-📱 Phone: \`+62 ${s.phone}\`
-_Applicant must re-enter PIN on website._`);
       }
-      await answer('🔑 Ask PIN');
+      await answer('🔑 Ask PIN — user will re-enter PIN');
     }
   } catch (err) {
     console.error('Callback error:', err.message);
